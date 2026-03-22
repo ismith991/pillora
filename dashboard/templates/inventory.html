@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory - Pillora</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; color: #333; }
+        
+        .header { background: #2E7D32; color: white; padding: 16px; position: sticky; top: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 20px; font-weight: bold; }
+        
+        .nav { background: white; display: flex; overflow-x: auto; border-bottom: 1px solid #eee; }
+        .nav-item { padding: 12px 16px; text-decoration: none; color: #666; font-size: 14px; white-space: nowrap; border-bottom: 2px solid transparent; }
+        .nav-item.active { color: #2E7D32; border-bottom-color: #2E7D32; }
+        
+        .content { padding: 16px; }
+        
+        .search-bar { background: white; padding: 12px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .search-input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+        
+        .table-container { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .table-header { display: flex; background: #f8f8f8; padding: 12px; font-weight: 600; font-size: 12px; color: #666; }
+        .col-name { flex: 2; }
+        .col-category { flex: 1; }
+        .col-stock { flex: 1; text-align: center; }
+        .col-status { flex: 1; text-align: center; }
+        .col-actions { flex: 1; text-align: right; }
+        
+        .table-row { display: flex; padding: 12px; border-bottom: 1px solid #eee; align-items: center; }
+        .table-row:last-child { border-bottom: none; }
+        
+        .med-name { font-weight: 500; font-size: 14px; }
+        .med-category { font-size: 12px; color: #999; }
+        .stock-num { font-weight: bold; font-size: 16px; }
+        
+        .status-ok { color: #4CAF50; font-weight: 500; }
+        .status-low { color: #ff9800; font-weight: 500; }
+        .status-out { color: #f44336; font-weight: 500; }
+        
+        .btn-small { padding: 6px 12px; font-size: 12px; border: none; border-radius: 6px; cursor: pointer; margin-left: 4px; }
+        .btn-add { background: #2196F3; color: white; }
+        .btn-edit { background: #9E9E9E; color: white; }
+        
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: white; border-radius: 16px; padding: 24px; width: 100%; max-width: 400px; }
+        .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 16px; }
+        .modal-input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 16px; }
+        .modal-actions { display: flex; gap: 12px; }
+        .btn { flex: 1; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
+        .btn-cancel { background: #eee; color: #333; }
+        .btn-save { background: #2E7D32; color: white; }
+        
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 12px 24px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity 0.3s; z-index: 300; }
+        .toast.show { opacity: 1; }
+        .toast.success { background: #4CAF50; }
+        .toast.error { background: #f44336; }
+        
+        .loading { text-align: center; padding: 40px; color: #999; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">💊 Pillora</div>
+    </div>
+    
+    <nav class="nav">
+        <a href="/dashboard/" class="nav-item">Home</a>
+        <a href="/dashboard/orders" class="nav-item">Orders</a>
+        <a href="/dashboard/inventory" class="nav-item active">Inventory</a>
+        <a href="/dashboard/patients" class="nav-item">Patients</a>
+        <a href="/dashboard/appointments" class="nav-item">Appointments</a>
+    </nav>
+    
+    <div class="content">
+        <div class="search-bar">
+            <input type="text" class="search-input" id="search" placeholder="Search medicines..." oninput="filterMedicines()">
+        </div>
+        
+        <div class="table-container">
+            <div class="table-header">
+                <div class="col-name">Medicine</div>
+                <div class="col-category">Category</div>
+                <div class="col-stock">Stock</div>
+                <div class="col-status">Status</div>
+                <div class="col-actions">Actions</div>
+            </div>
+            <div id="inventory-list">
+                <div class="loading">Loading...</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Add Stock Modal -->
+    <div class="modal-overlay" id="add-modal">
+        <div class="modal">
+            <div class="modal-title" id="modal-title">Add Stock</div>
+            <input type="hidden" id="medicine-id">
+            <input type="number" class="modal-input" id="stock-quantity" placeholder="Quantity to add">
+            <select class="modal-input" id="stock-reason">
+                <option value="reorder_received">Reorder Received</option>
+                <option value="manual_add">Manual Add</option>
+                <option value="return">Patient Return</option>
+            </select>
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-save" onclick="saveStock()">Save</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="toast" id="toast"></div>
+    
+    <script>
+        let medicines = [];
+        
+        async function loadInventory() {
+            try {
+                const res = await fetch('/dashboard/api/inventory');
+                medicines = await res.json();
+                renderMedicines(medicines);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        
+        function renderMedicines(list) {
+            const container = document.getElementById('inventory-list');
+            
+            if (!list || list.length === 0) {
+                container.innerHTML = '<div class="loading">No medicines found</div>';
+                return;
+            }
+            
+            // Sort by stock level (lowest first)
+            list.sort((a, b) => a.current_stock - b.current_stock);
+            
+            container.innerHTML = list.map(med => `
+                <div class="table-row">
+                    <div class="col-name">
+                        <div class="med-name">${med.name}</div>
+                        <div class="med-category">${med.generic_name || med.category || ''}</div>
+                    </div>
+                    <div class="col-category">${med.category || '-'}</div>
+                    <div class="col-stock"><span class="stock-num">${med.current_stock}</span></div>
+                    <div class="col-status">
+                        <span class="status-${med.status}">${med.status === 'ok' ? 'OK' : med.status === 'low' ? 'LOW ⚠️' : 'OUT 🚨'}</span>
+                    </div>
+                    <div class="col-actions">
+                        <button class="btn-small btn-add" onclick="openAddModal('${med.id}', '${med.name.replace(/'/g, "\\'")}')">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function filterMedicines() {
+            const query = document.getElementById('search').value.toLowerCase();
+            const filtered = medicines.filter(m => 
+                m.name.toLowerCase().includes(query) || 
+                (m.generic_name && m.generic_name.toLowerCase().includes(query)) ||
+                (m.category && m.category.toLowerCase().includes(query))
+            );
+            renderMedicines(filtered);
+        }
+        
+        function openAddModal(id, name) {
+            document.getElementById('medicine-id').value = id;
+            document.getElementById('modal-title').textContent = `Add Stock: ${name}`;
+            document.getElementById('stock-quantity').value = '';
+            document.getElementById('add-modal').classList.add('active');
+        }
+        
+        function closeModal() {
+            document.getElementById('add-modal').classList.remove('active');
+        }
+        
+        async function saveStock() {
+            const id = document.getElementById('medicine-id').value;
+            const quantity = parseInt(document.getElementById('stock-quantity').value);
+            const reason = document.getElementById('stock-reason').value;
+            
+            if (!quantity || quantity <= 0) {
+                showToast('Please enter valid quantity', 'error');
+                return;
+            }
+            
+            try {
+                const res = await fetch(`/dashboard/api/inventory/${id}/stock`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({quantity, reason})
+                });
+                
+                if (res.ok) {
+                    showToast('Stock updated!', 'success');
+                    closeModal();
+                    loadInventory();
+                } else {
+                    showToast('Failed to update', 'error');
+                }
+            } catch (e) {
+                showToast('Error: ' + e.message, 'error');
+            }
+        }
+        
+        function showToast(message, type = '') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast ' + type;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+        
+        loadInventory();
+    </script>
+</body>
+</html>

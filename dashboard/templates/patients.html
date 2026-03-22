@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patients - Pillora</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; color: #333; }
+        
+        .header { background: #2E7D32; color: white; padding: 16px; position: sticky; top: 0; z-index: 100; }
+        .logo { font-size: 20px; font-weight: bold; }
+        
+        .nav { background: white; display: flex; overflow-x: auto; border-bottom: 1px solid #eee; }
+        .nav-item { padding: 12px 16px; text-decoration: none; color: #666; font-size: 14px; white-space: nowrap; border-bottom: 2px solid transparent; }
+        .nav-item.active { color: #2E7D32; border-bottom-color: #2E7D32; }
+        
+        .content { padding: 16px; }
+        
+        .search-bar { background: white; padding: 12px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .search-input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+        
+        .patient-card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .patient-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .patient-name { font-weight: 600; font-size: 16px; }
+        .patient-annotation { background: #E8F5E9; color: #2E7D32; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+        .patient-phone { font-size: 13px; color: #666; margin-bottom: 8px; }
+        .patient-stats { display: flex; gap: 16px; font-size: 13px; }
+        .stat-item { color: #666; }
+        .stat-value { font-weight: 600; color: #333; }
+        
+        .adherence-badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+        .adherence-good { background: #E8F5E9; color: #2E7D32; }
+        .adherence-ok { background: #FFF3E0; color: #ff9800; }
+        .adherence-bad { background: #FFEBEE; color: #f44336; }
+        
+        /* Detail View */
+        .detail-view { display: none; }
+        .detail-view.active { display: block; }
+        .back-btn { background: #eee; border: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; cursor: pointer; margin-bottom: 16px; }
+        
+        .detail-header { background: white; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .detail-name { font-size: 20px; font-weight: bold; margin-bottom: 4px; }
+        .detail-info { color: #666; font-size: 14px; }
+        
+        .section { margin-bottom: 20px; }
+        .section-title { font-size: 14px; font-weight: 600; color: #666; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        /* Adherence Chart (CSS only) */
+        .chart-container { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .chart-bars { display: flex; gap: 2px; align-items: flex-end; height: 60px; }
+        .chart-bar { flex: 1; background: #4CAF50; border-radius: 2px 2px 0 0; min-height: 2px; }
+        .chart-bar.missed { background: #f44336; }
+        .chart-labels { display: flex; justify-content: space-between; font-size: 10px; color: #999; margin-top: 4px; }
+        
+        .order-item { background: white; border-radius: 8px; padding: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .order-item-id { font-weight: 500; }
+        .order-item-status { font-size: 12px; padding: 2px 8px; border-radius: 4px; }
+        .status-pending { background: #FFF3E0; color: #ff9800; }
+        .status-verified { background: #E3F2FD; color: #2196F3; }
+        .status-preparing { background: #F3E5F5; color: #9C27B0; }
+        .status-delivered { background: #E8F5E9; color: #2E7D32; }
+        .status-rejected { background: #FFEBEE; color: #f44336; }
+        
+        .med-list { background: white; border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .med-item { padding: 10px 0; border-bottom: 1px solid #eee; }
+        .med-item:last-child { border-bottom: none; }
+        .med-name { font-weight: 500; }
+        .med-dosage { font-size: 12px; color: #666; }
+        
+        .loading { text-align: center; padding: 40px; color: #999; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">💊 Pillora</div>
+    </div>
+    
+    <nav class="nav">
+        <a href="/dashboard/" class="nav-item">Home</a>
+        <a href="/dashboard/orders" class="nav-item">Orders</a>
+        <a href="/dashboard/inventory" class="nav-item">Inventory</a>
+        <a href="/dashboard/patients" class="nav-item active">Patients</a>
+        <a href="/dashboard/appointments" class="nav-item">Appointments</a>
+    </nav>
+    
+    <!-- List View -->
+    <div class="content" id="list-view">
+        <div class="search-bar">
+            <input type="text" class="search-input" id="search" placeholder="Search patients..." oninput="filterPatients()">
+        </div>
+        <div id="patients-list">
+            <div class="loading">Loading...</div>
+        </div>
+    </div>
+    
+    <!-- Detail View -->
+    <div class="content detail-view" id="detail-view">
+        <button class="back-btn" onclick="showList()">← Back to Patients</button>
+        
+        <div class="detail-header">
+            <div class="detail-name" id="detail-name"></div>
+            <div class="detail-info" id="detail-phone"></div>
+            <div class="detail-info" id="detail-address"></div>
+        </div>
+        
+        <!-- Adherence -->
+        <div class="section">
+            <div class="section-title">Adherence (Last 30 Days)</div>
+            <div class="chart-container">
+                <div class="chart-bars" id="adherence-chart"></div>
+                <div class="chart-labels">
+                    <span>30 days ago</span>
+                    <span>Today</span>
+                </div>
+                <div style="margin-top: 12px; text-align: center;">
+                    <span id="adherence-rate" class="adherence-badge"></span>
+                    <span style="margin-left: 8px; color: #666;" id="adherence-detail"></span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Active Medicines -->
+        <div class="section">
+            <div class="section-title">Current Medicines</div>
+            <div class="med-list" id="active-medicines">
+                <div class="loading">Loading...</div>
+            </div>
+        </div>
+        
+        <!-- Recent Orders -->
+        <div class="section">
+            <div class="section-title">Recent Orders</div>
+            <div id="recent-orders">
+                <div class="loading">Loading...</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let patients = [];
+        let currentPatient = null;
+        
+        async function loadPatients() {
+            try {
+                const res = await fetch('/dashboard/api/patients');
+                patients = await res.json();
+                renderPatients(patients);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        
+        function renderPatients(list) {
+            const container = document.getElementById('patients-list');
+            
+            if (!list || list.length === 0) {
+                container.innerHTML = '<div class="loading">No patients found</div>';
+                return;
+            }
+            
+            container.innerHTML = list.map(p => `
+                <div class="patient-card" onclick="viewPatient('${p.id}')">
+                    <div class="patient-header">
+                        <span class="patient-name">${p.annotation} ${p.name}</span>
+                        <span class="patient-annotation">${p.preferred_language === 'nepali' ? '🇳🇵' : '🇬🇧'}</span>
+                    </div>
+                    <div class="patient-phone">${p.phone}</div>
+                    <div class="patient-stats">
+                        <span class="stat-item">Orders: <span class="stat-value">${p.order_count || 0}</span></span>
+                        <span class="stat-item">Active: <span class="stat-value">${p.active_orders || 0}</span></span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function filterPatients() {
+            const query = document.getElementById('search').value.toLowerCase();
+            const filtered = patients.filter(p => 
+                p.name.toLowerCase().includes(query) || 
+                p.phone.includes(query)
+            );
+            renderPatients(filtered);
+        }
+        
+        async function viewPatient(patientId) {
+            currentPatient = patientId;
+            
+            try {
+                // Get patient info
+                const patient = patients.find(p => p.id === patientId);
+                
+                document.getElementById('detail-name').textContent = `${patient.annotation} ${patient.name}`;
+                document.getElementById('detail-phone').textContent = patient.phone;
+                document.getElementById('detail-address').textContent = patient.address || 'No address';
+                
+                // Get adherence
+                const adherenceRes = await fetch(`/dashboard/api/patients/${patientId}/adherence`);
+                const adherence = await adherenceRes.json();
+                
+                // Render chart
+                renderAdherenceChart(adherence);
+                
+                // Get orders
+                const ordersRes = await fetch('/dashboard/api/orders');
+                const allOrders = await ordersRes.json();
+                const patientOrders = allOrders.filter(o => o.patient_id === patientId).slice(0, 5);
+                
+                renderOrders(patientOrders);
+                
+                // Show detail view
+                document.getElementById('list-view').style.display = 'none';
+                document.getElementById('detail-view').classList.add('active');
+                
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        
+        function renderAdherenceChart(adherence) {
+            const chart = document.getElementById('adherence-chart');
+            const logs = adherence.logs || [];
+            const rate = adherence.adherence_percentage || 0;
+            
+            // Render bars (last 14 days)
+            const recentLogs = logs.slice(-14);
+            const maxBars = 14;
+            
+            let barsHtml = '';
+            for (let i = 0; i < maxBars; i++) {
+                const log = recentLogs[i];
+                const height = log ? (log.taken ? 60 : 20) : 10;
+                const colorClass = log && !log.taken ? 'missed' : '';
+                barsHtml += `<div class="chart-bar ${colorClass}" style="height: ${height}px"></div>`;
+            }
+            chart.innerHTML = barsHtml;
+            
+            // Rate badge
+            const rateEl = document.getElementById('adherence-rate');
+            rateEl.textContent = `${rate}% adherence`;
+            rateEl.className = 'adherence-badge ' + (rate >= 80 ? 'adherence-good' : rate >= 50 ? 'adherence-ok' : 'adherence-bad');
+            
+            document.getElementById('adherence-detail').textContent = 
+                `${adherence.taken || 0} taken / ${adherence.total_doses || 0} doses`;
+        }
+        
+        function renderOrders(orders) {
+            const container = document.getElementById('recent-orders');
+            
+            if (!orders || orders.length === 0) {
+                container.innerHTML = '<div class="loading">No orders yet</div>';
+                return;
+            }
+            
+            container.innerHTML = orders.map(o => `
+                <div class="order-item">
+                    <span class="order-item-id">#${o.id.slice(-6)}</span>
+                    <span class="order-item-status status-${o.status}">${o.status}</span>
+                </div>
+            `).join('');
+        }
+        
+        function showList() {
+            document.getElementById('detail-view').classList.remove('active');
+            document.getElementById('list-view').style.display = 'block';
+            currentPatient = null;
+        }
+        
+        loadPatients();
+    </script>
+</body>
+</html>

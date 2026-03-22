@@ -1,0 +1,21 @@
+# Dependencies
+venv/
+__pycache__/
+*.pyc
+node_modules/
+
+# Environment
+.env
+.env.local
+
+# Build
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store

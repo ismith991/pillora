@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Appointments - Pillora</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; color: #333; }
+        
+        .header { background: #2E7D32; color: white; padding: 16px; position: sticky; top: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 20px; font-weight: bold; }
+        
+        .nav { background: white; display: flex; overflow-x: auto; border-bottom: 1px solid #eee; }
+        .nav-item { padding: 12px 16px; text-decoration: none; color: #666; font-size: 14px; white-space: nowrap; border-bottom: 2px solid transparent; }
+        .nav-item.active { color: #2E7D32; border-bottom-color: #2E7D32; }
+        
+        .content { padding: 16px; }
+        
+        .date-filter { background: white; padding: 12px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: flex; gap: 8px; overflow-x: auto; }
+        .date-btn { padding: 8px 16px; border: 1px solid #ddd; background: white; border-radius: 20px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+        .date-btn.active { background: #2E7D32; color: white; border-color: #2E7D32; }
+        
+        .appointment-card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: flex; gap: 12px; }
+        .apt-time { background: #E8F5E9; color: #2E7D32; padding: 10px 14px; border-radius: 8px; text-align: center; min-width: 70px; }
+        .apt-time .time { font-weight: bold; font-size: 18px; }
+        .apt-time .period { font-size: 11px; }
+        .apt-details { flex: 1; }
+        .apt-patient { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+        .apt-doctor { font-size: 13px; color: #666; margin-bottom: 4px; }
+        .apt-status { font-size: 11px; padding: 2px 8px; border-radius: 4px; display: inline-block; }
+        .status-scheduled { background: #E3F2FD; color: #1976D2; }
+        .status-confirmed { background: #E8F5E9; color: #2E7D32; }
+        .status-completed { background: #eee; color: #666; }
+        .status-cancelled { background: #FFEBEE; color: #f44336; }
+        
+        .empty { text-align: center; padding: 40px; color: #999; }
+        
+        .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+        .tab { flex: 1; padding: 10px; text-align: center; background: white; border: none; border-radius: 8px; font-size: 13px; cursor: pointer; }
+        .tab.active { background: #2E7D32; color: white; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">💊 Pillora</div>
+    </div>
+    
+    <nav class="nav">
+        <a href="/dashboard/" class="nav-item">Home</a>
+        <a href="/dashboard/orders" class="nav-item">Orders</a>
+        <a href="/dashboard/inventory" class="nav-item">Inventory</a>
+        <a href="/dashboard/patients" class="nav-item">Patients</a>
+        <a href="/dashboard/appointments" class="nav-item active">Appointments</a>
+    </nav>
+    
+    <div class="content">
+        <div class="tabs">
+            <button class="tab active" onclick="filterAppointments('upcoming')">Upcoming</button>
+            <button class="tab" onclick="filterAppointments('past')">Past</button>
+            <button class="tab" onclick="filterAppointments('all')">All</button>
+        </div>
+        
+        <div class="date-filter" id="date-filter">
+            <!-- Dates populated by JS -->
+        </div>
+        
+        <div id="appointments-list">
+            <div class="empty">Loading...</div>
+        </div>
+    </div>
+    
+    <script>
+        let appointments = [];
+        let currentFilter = 'upcoming';
+        
+        function initDates() {
+            const container = document.getElementById('date-filter');
+            let html = '<button class="date-btn active" onclick="selectDate(null)">All</button>';
+            
+            const today = new Date();
+            for (let i = 0; i < 14; i++) {
+                const date = new Date(today);
+                date.setDate(today.getDate() + i);
+                const dateStr = date.toISOString().split('T')[0];
+                const dayName = date.toLocaleDateString('en', {weekday: 'short'});
+                const dayNum = date.getDate();
+                const month = date.toLocaleDateString('en', {month: 'short'});
+                
+                html += `<button class="date-btn" onclick="selectDate('${dateStr}')">${dayName} ${dayNum} ${month}</button>`;
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        async function loadAppointments() {
+            try {
+                const res = await fetch('/dashboard/api/appointments');
+                appointments = await res.json();
+                renderAppointments();
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        
+        function filterAppointments(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            renderAppointments();
+        }
+        
+        let selectedDate = null;
+        
+        function selectDate(date) {
+            selectedDate = date;
+            document.querySelectorAll('.date-btn').forEach(b => b.classList.remove('active'));
+            if (date) {
+                event.target.classList.add('active');
+            } else {
+                document.querySelector('.date-btn').classList.add('active');
+            }
+            renderAppointments();
+        }
+        
+        function renderAppointments() {
+            const container = document.getElementById('appointments-list');
+            
+            let filtered = appointments;
+            const now = new Date();
+            
+            // Filter by upcoming/past
+            if (currentFilter === 'upcoming') {
+                filtered = appointments.filter(a => new Date(a.scheduled_at) >= now);
+            } else if (currentFilter === 'past') {
+                filtered = appointments.filter(a => new Date(a.scheduled_at) < now);
+            }
+            
+            // Filter by date
+            if (selectedDate) {
+                filtered = filtered.filter(a => a.scheduled_at && a.scheduled_at.startsWith(selectedDate));
+            }
+            
+            // Sort by time
+            filtered.sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+            
+            if (!filtered || filtered.length === 0) {
+                container.innerHTML = '<div class="empty">No appointments found</div>';
+                return;
+            }
+            
+            container.innerHTML = filtered.map(apt => {
+                const time = new Date(apt.scheduled_at);
+                const hours = time.getHours();
+                const mins = time.getMinutes().toString().padStart(2, '0');
+                const period = hours >= 12 ? 'PM' : 'AM';
+                const hour12 = hours > 12 ? hours - 12 : (hours === 0 ? 12 : hours);
+                
+                return `
+                    <div class="appointment-card">
+                        <div class="apt-time">
+                            <div class="time">${hour12}:${mins}</div>
+                            <div class="period">${period}</div>
+                        </div>
+                        <div class="apt-details">
+                            <div class="apt-patient">${apt.patient_name || 'Unknown Patient'}</div>
+                            <div class="apt-doctor">${apt.doctor_name || ''} - ${apt.doctor_specialization || ''}</div>
+                            <span class="apt-status status-${apt.status}">${apt.status}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        initDates();
+        loadAppointments();
+    </script>
+</body>
+</html>

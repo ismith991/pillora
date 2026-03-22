@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders - Pillora</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; color: #333; }
+        
+        .header { background: #2E7D32; color: white; padding: 16px; position: sticky; top: 0; z-index: 100; }
+        .logo { font-size: 20px; font-weight: bold; }
+        
+        .nav { background: white; display: flex; overflow-x: auto; border-bottom: 1px solid #eee; }
+        .nav-item { padding: 12px 16px; text-decoration: none; color: #666; font-size: 14px; white-space: nowrap; border-bottom: 2px solid transparent; }
+        .nav-item.active { color: #2E7D32; border-bottom-color: #2E7D32; }
+        
+        .content { padding: 16px; }
+        
+        .tabs { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; }
+        .tab { padding: 8px 16px; background: white; border: 1px solid #ddd; border-radius: 20px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+        .tab.active { background: #2E7D32; color: white; border-color: #2E7D32; }
+        
+        .order-card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .order-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .order-id { font-weight: 600; }
+        .order-time { font-size: 12px; color: #999; }
+        .order-patient { font-weight: 500; margin-bottom: 8px; }
+        .order-items { font-size: 13px; color: #666; margin-bottom: 10px; }
+        .order-footer { display: flex; justify-content: space-between; align-items: center; }
+        .order-amount { font-weight: bold; color: #2E7D32; }
+        .order-status { font-size: 12px; padding: 4px 10px; border-radius: 12px; }
+        .status-pending { background: #FFF3E0; color: #ff9800; }
+        .status-verified { background: #E3F2FD; color: #2196F3; }
+        .status-preparing { background: #F3E5F5; color: #9C27B0; }
+        .status-out_for_delivery { background: #E8F5E9; color: #2E7D32; }
+        .status-delivered { background: #C8E6C9; color: #1B5E20; }
+        .status-rejected { background: #FFEBEE; color: #f44336; }
+        .status-cancelled { background: #eee; color: #666; }
+        
+        .empty { text-align: center; padding: 40px; color: #999; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">💊 Pillora</div>
+    </div>
+    
+    <nav class="nav">
+        <a href="/dashboard/" class="nav-item">Home</a>
+        <a href="/dashboard/orders" class="nav-item active">Orders</a>
+        <a href="/dashboard/inventory" class="nav-item">Inventory</a>
+        <a href="/dashboard/patients" class="nav-item">Patients</a>
+        <a href="/dashboard/appointments" class="nav-item">Appointments</a>
+    </nav>
+    
+    <div class="content">
+        <div class="tabs">
+            <button class="tab active" onclick="filterOrders('all')">All</button>
+            <button class="tab" onclick="filterOrders('pending')">Pending</button>
+            <button class="tab" onclick="filterOrders('verified')">Verified</button>
+            <button class="tab" onclick="filterOrders('preparing')">Preparing</button>
+            <button class="tab" onclick="filterOrders('delivered')">Delivered</button>
+        </div>
+        
+        <div id="orders-list">
+            <div class="empty">Loading...</div>
+        </div>
+    </div>
+    
+    <script>
+        let orders = [];
+        
+        async function loadOrders() {
+            try {
+                const res = await fetch('/dashboard/api/orders');
+                orders = await res.json();
+                renderOrders('all');
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        
+        function filterOrders(status) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            renderOrders(status);
+        }
+        
+        function renderOrders(status) {
+            const container = document.getElementById('orders-list');
+            
+            let filtered = orders;
+            if (status !== 'all') {
+                filtered = orders.filter(o => o.status === status);
+            }
+            
+            if (!filtered || filtered.length === 0) {
+                container.innerHTML = '<div class="empty">No orders found</div>';
+                return;
+            }
+            
+            container.innerHTML = filtered.map(order => `
+                <div class="order-card">
+                    <div class="order-header">
+                        <span class="order-id">#${order.id.slice(-6)}</span>
+                        <span class="order-time">${timeAgo(order.created_at)}</span>
+                    </div>
+                    <div class="order-patient">${order.patient_name || 'Unknown'}</div>
+                    <div class="order-items">
+                        ${order.items ? order.items.map(i => `• ${i.medicine_name || 'Medicine'} x${i.quantity}`).join('<br>') : ''}
+                    </div>
+                    <div class="order-footer">
+                        <span class="order-amount">Rs. ${(order.total_amount || 0).toFixed(2)}</span>
+                        <span class="order-status status-${order.status}">${order.status}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function timeAgo(dateStr) {
+            const date = new Date(dateStr);
+            const now = new Date();
+            const diff = Math.floor((now - date) / 1000);
+            
+            if (diff < 60) return 'Just now';
+            if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+            if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+            return Math.floor(diff / 86400) + 'd ago';
+        }
+        
+        loadOrders();
+    </script>
+</body>
+</html>

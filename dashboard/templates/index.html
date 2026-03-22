@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pillora Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            min-height: 100vh;
+        }
+        
+        /* Header */
+        .header {
+            background: #2E7D32;
+            color: white;
+            padding: 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 20px;
+            font-weight: bold;
+        }
+        
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            background: rgba(255,255,255,0.2);
+            padding: 4px 10px;
+            border-radius: 12px;
+        }
+        
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #4CAF50;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        /* Navigation */
+        .nav {
+            background: white;
+            display: flex;
+            overflow-x: auto;
+            border-bottom: 1px solid #eee;
+            padding: 0 8px;
+        }
+        
+        .nav-item {
+            padding: 12px 16px;
+            text-decoration: none;
+            color: #666;
+            font-size: 14px;
+            white-space: nowrap;
+            border-bottom: 2px solid transparent;
+        }
+        
+        .nav-item.active {
+            color: #2E7D32;
+            border-bottom-color: #2E7D32;
+        }
+        
+        /* Main Content */
+        .content {
+            padding: 16px;
+            padding-bottom: 80px;
+        }
+        
+        /* Stats Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .stat-card.orange { border-left: 4px solid #ff9800; }
+        .stat-card.red { border-left: 4px solid #f44336; }
+        .stat-card.blue { border-left: 4px solid #2196F3; }
+        .stat-card.green { border-left: 4px solid #4CAF50; }
+        
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        /* Section */
+        .section {
+            margin-bottom: 24px;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        /* Order Cards */
+        .order-card {
+            background: white;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .order-id {
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        .order-time {
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .order-patient {
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+        
+        .order-items {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 12px;
+        }
+        
+        .order-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: center;
+        }
+        
+        .btn-approve {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        .btn-reject {
+            background: #f44336;
+            color: white;
+        }
+        
+        /* Low Stock */
+        .stock-alert {
+            background: white;
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .stock-alert.low { border-left: 3px solid #ff9800; }
+        .stock-alert.out { border-left: 3px solid #f44336; }
+        
+        .stock-name {
+            font-weight: 500;
+        }
+        
+        .stock-level {
+            font-size: 13px;
+            color: #666;
+        }
+        
+        /* Appointment Cards */
+        .appointment-card {
+            background: white;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 12px;
+        }
+        
+        .apt-time {
+            background: #E8F5E9;
+            color: #2E7D32;
+            padding: 8px 12px;
+            border-radius: 8px;
+            text-align: center;
+            min-width: 70px;
+        }
+        
+        .apt-time .time {
+            font-weight: bold;
+            font-size: 16px;
+        }
+        
+        .apt-time .period {
+            font-size: 11px;
+        }
+        
+        .apt-details {
+            flex: 1;
+        }
+        
+        .apt-patient {
+            font-weight: 500;
+        }
+        
+        .apt-doctor {
+            font-size: 13px;
+            color: #666;
+        }
+        
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        
+        /* Empty State */
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .modal-overlay.active {
+            display: flex;
+        }
+        
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+        
+        .modal-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+        
+        .modal-actions {
+            display: flex;
+            gap: 12px;
+        }
+        
+        .btn-cancel {
+            background: #eee;
+            color: #333;
+        }
+        
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 300;
+        }
+        
+        .toast.show {
+            opacity: 1;
+        }
+        
+        .toast.success { background: #4CAF50; }
+        .toast.error { background: #f44336; }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="logo">💊 Pillora</div>
+        <div class="live-indicator">
+            <div class="live-dot"></div>
+            LIVE
+        </div>
+    </div>
+    
+    <!-- Navigation -->
+    <nav class="nav">
+        <a href="/dashboard/" class="nav-item active">Home</a>
+        <a href="/dashboard/orders" class="nav-item">Orders</a>
+        <a href="/dashboard/inventory" class="nav-item">Inventory</a>
+        <a href="/dashboard/patients" class="nav-item">Patients</a>
+        <a href="/dashboard/appointments" class="nav-item">Appointments</a>
+    </nav>
+    
+    <!-- Main Content -->
+    <div class="content">
+        <!-- Stats Cards -->
+        <div class="stats-grid">
+            <div class="stat-card orange">
+                <div class="stat-value" id="pending-count">-</div>
+                <div class="stat-label">Pending Orders</div>
+            </div>
+            <div class="stat-card red">
+                <div class="stat-value" id="lowstock-count">-</div>
+                <div class="stat-label">Low Stock Items</div>
+            </div>
+            <div class="stat-card blue">
+                <div class="stat-value" id="appointments-count">-</div>
+                <div class="stat-label">Today's Appointments</div>
+            </div>
+            <div class="stat-card green">
+                <div class="stat-value" id="adherence-rate">-</div>
+                <div class="stat-label">Adherence Rate</div>
+            </div>
+        </div>
+        
+        <!-- Pending Orders -->
+        <div class="section">
+            <div class="section-title">
+                Pending Orders
+                <span style="font-size: 12px; color: #999;">Auto-refresh 60s</span>
+            </div>
+            <div id="pending-orders">
+                <div class="loading">Loading...</div>
+            </div>
+        </div>
+        
+        <!-- Low Stock Alerts -->
+        <div class="section">
+            <div class="section-title">Low Stock Alerts</div>
+            <div id="low-stock">
+                <div class="loading">Loading...</div>
+            </div>
+        </div>
+        
+        <!-- Today's Appointments -->
+        <div class="section">
+            <div class="section-title">Today's Appointments</div>
+            <div id="todays-appointments">
+                <div class="loading">Loading...</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Reject Modal -->
+    <div class="modal-overlay" id="reject-modal">
+        <div class="modal">
+            <div class="modal-title">Reject Order</div>
+            <input type="hidden" id="reject-order-id">
+            <textarea class="modal-input" id="reject-reason" rows="3" placeholder="Reason for rejection..."></textarea>
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closeRejectModal()">Cancel</button>
+                <button class="btn btn-reject" onclick="confirmReject()">Reject</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+    
+    <script>
+        // State
+        let currentOrderId = null;
+        
+        // Load stats
+        async function loadStats() {
+            try {
+                const res = await fetch('/dashboard/api/stats');
+                const data = await res.json();
+                
+                document.getElementById('pending-count').textContent = data.pending_orders || 0;
+                document.getElementById('lowstock-count').textContent = data.low_stock_count || 0;
+                document.getElementById('appointments-count').textContent = data.today_appointments || 0;
+                document.getElementById('adherence-rate').textContent = (data.adherence_rate || 0) + '%';
+                
+                // Update low stock card color
+                const lowStockCard = document.querySelector('.stat-card.red');
+                if (data.low_stock_count > 0) {
+                    lowStockCard.style.borderLeftColor = '#f44336';
+                } else {
+                    lowStockCard.style.borderLeftColor = '#4CAF50';
+                }
+            } catch (e) {
+                console.error('Stats error:', e);
+            }
+        }
+        
+        // Load pending orders
+        async function loadPendingOrders() {
+            try {
+                const res = await fetch('/dashboard/api/orders?status=pending');
+                const orders = await res.json();
+                
+                const container = document.getElementById('pending-orders');
+                
+                if (!orders || orders.length === 0) {
+                    container.innerHTML = '<div class="empty">No pending orders</div>';
+                    return;
+                }
+                
+                container.innerHTML = orders.map(order => `
+                    <div class="order-card">
+                        <div class="order-header">
+                            <span class="order-id">#${order.id.slice(-6)}</span>
+                            <span class="order-time">${timeAgo(order.created_at)}</span>
+                        </div>
+                        <div class="order-patient">${order.patient_name || 'Unknown'}</div>
+                        <div class="order-items">
+                            ${order.items ? order.items.map(i => `• ${i.medicine_name || 'Medicine'} x${i.quantity}`).join('<br>') : ''}
+                        </div>
+                        <div class="order-actions">
+                            <button class="btn btn-approve" onclick="approveOrder('${order.id}')">✓ Approve</button>
+                            <button class="btn btn-reject" onclick="openRejectModal('${order.id}')">✗ Reject</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('Orders error:', e);
+            }
+        }
+        
+        // Load low stock
+        async function loadLowStock() {
+            try {
+                const res = await fetch('/dashboard/api/inventory');
+                const medicines = await res.json();
+                
+                const container = document.getElementById('low-stock');
+                const lowStock = medicines.filter(m => m.status === 'low' || m.status === 'out');
+                
+                if (!lowStock || lowStock.length === 0) {
+                    container.innerHTML = '<div class="empty">All items in stock</div>';
+                    return;
+                }
+                
+                container.innerHTML = lowStock.map(med => `
+                    <div class="stock-alert ${med.status}">
+                        <div>
+                            <div class="stock-name">${med.name}</div>
+                            <div class="stock-level">Current: ${med.current_stock} | Threshold: ${med.reorder_threshold}</div>
+                        </div>
+                        <div style="font-weight: bold; color: ${med.status === 'out' ? '#f44336' : '#ff9800'}">
+                            ${med.status === 'out' ? '🚨 OUT' : '⚠️ LOW'}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('Low stock error:', e);
+            }
+        }
+        
+        // Load today's appointments
+        async function loadAppointments() {
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const res = await fetch(`/dashboard/api/appointments?date_filter=${today}`);
+                const appointments = await res.json();
+                
+                const container = document.getElementById('todays-appointments');
+                
+                if (!appointments || appointments.length === 0) {
+                    container.innerHTML = '<div class="empty">No appointments today</div>';
+                    return;
+                }
+                
+                container.innerHTML = appointments.map(apt => {
+                    const time = new Date(apt.scheduled_at);
+                    const hours = time.getHours();
+                    const mins = time.getMinutes().toString().padStart(2, '0');
+                    const period = hours >= 12 ? 'PM' : 'AM';
+                    const hour12 = hours > 12 ? hours - 12 : (hours === 0 ? 12 : hours);
+                    
+                    return `
+                        <div class="appointment-card">
+                            <div class="apt-time">
+                                <div class="time">${hour12}:${mins}</div>
+                                <div class="period">${period}</div>
+                            </div>
+                            <div class="apt-details">
+                                <div class="apt-patient">${apt.patient_name || 'Unknown'}</div>
+                                <div class="apt-doctor">${apt.doctor_name || ''} - ${apt.doctor_specialization || ''}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (e) {
+                console.error('Appointments error:', e);
+            }
+        }
+        
+        // Approve order
+        async function approveOrder(orderId) {
+            try {
+                const res = await fetch(`/dashboard/api/orders/${orderId}/status`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({status: 'verified'})
+                });
+                
+                if (res.ok) {
+                    showToast('Order approved!', 'success');
+                    loadPendingOrders();
+                    loadStats();
+                } else {
+                    showToast('Failed to approve', 'error');
+                }
+            } catch (e) {
+                showToast('Error: ' + e.message, 'error');
+            }
+        }
+        
+        // Reject modal
+        function openRejectModal(orderId) {
+            currentOrderId = orderId;
+            document.getElementById('reject-modal').classList.add('active');
+            document.getElementById('reject-reason').value = '';
+        }
+        
+        function closeRejectModal() {
+            document.getElementById('reject-modal').classList.remove('active');
+            currentOrderId = null;
+        }
+        
+        async function confirmReject() {
+            if (!currentOrderId) return;
+            
+            const reason = document.getElementById('reject-reason').value || 'Order rejected';
+            
+            try {
+                const res = await fetch(`/dashboard/api/orders/${currentOrderId}/status`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({status: 'rejected', notes: reason})
+                });
+                
+                if (res.ok) {
+                    showToast('Order rejected', 'success');
+                    loadPendingOrders();
+                    loadStats();
+                } else {
+                    showToast('Failed to reject', 'error');
+                }
+            } catch (e) {
+                showToast('Error: ' + e.message, 'error');
+            }
+            
+            closeRejectModal();
+        }
+        
+        // Toast
+        function showToast(message, type = '') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast ' + type;
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+        
+        // Time ago
+        function timeAgo(dateStr) {
+            const date = new Date(dateStr);
+            const now = new Date();
+            const diff = Math.floor((now - date) / 1000);
+            
+            if (diff < 60) return 'Just now';
+            if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+            if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+            return Math.floor(diff / 86400) + 'd ago';
+        }
+        
+        // Refresh
+        function refresh() {
+            loadStats();
+            loadPendingOrders();
+            loadLowStock();
+            loadAppointments();
+        }
+        
+        // Auto refresh every 60 seconds
+        refresh();
+        setInterval(refresh, 60000);
+    </script>
+</body>
+</html>
